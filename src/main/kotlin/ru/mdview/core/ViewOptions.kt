@@ -14,6 +14,30 @@ enum class Theme {
 }
 
 /**
+ * Как понимать перевод строки внутри абзаца.
+ *
+ * По CommonMark это просто пробел: абзацы разделяются пустой строкой, а текст в файле
+ * перенесён по колонке. Когда же автор пишет одну мысль на строку, абзац из таких строк
+ * склеивается в одну простыню, и раздел читается сплошным текстом.
+ */
+enum class SoftBreaks {
+    /** Переносим по строкам файла там, где строки длинные — то есть где текст не перенесён по колонке. */
+    AUTO,
+
+    /** Перевод строки в файле всегда даёт новую строку на странице. */
+    SOURCE,
+
+    /** Как в CommonMark: перевод строки — обычный пробел, текст переносится по ширине окна. */
+    WRAPPED,
+    ;
+
+    companion object {
+        fun fromId(id: String?): SoftBreaks =
+            entries.firstOrNull { it.name.equals(id, ignoreCase = true) } ?: AUTO
+    }
+}
+
+/**
  * Настройки просмотра. Меняются в окне и не влияют на сам markdown — файл при этом
  * остаётся нетронутым, меняется только сгенерированная страница.
  */
@@ -22,6 +46,7 @@ data class ViewOptions(
     val fontScale: Double = 1.0,
     val maxWidthCh: Int = FULL_WIDTH,
     val showToc: Boolean = true,
+    val softBreaks: SoftBreaks = SoftBreaks.AUTO,
 ) {
     init {
         require(fontScale in MIN_SCALE..MAX_SCALE) { "Масштаб шрифта вне диапазона: $fontScale" }

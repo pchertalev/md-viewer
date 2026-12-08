@@ -1,5 +1,6 @@
 package ru.mdview.app
 
+import ru.mdview.core.SoftBreaks
 import ru.mdview.core.Theme
 import ru.mdview.core.ViewOptions
 import java.nio.charset.StandardCharsets
@@ -18,7 +19,7 @@ class SettingsStoreTest {
 
         store.save(
             SettingsStore.Settings(
-                view = ViewOptions(theme = Theme.DARK, fontScale = 1.2, maxWidthCh = 100, showToc = false),
+                view = ViewOptions(theme = Theme.DARK, fontScale = 1.2, maxWidthCh = 100, showToc = false, softBreaks = SoftBreaks.SOURCE),
                 recent = listOf(Path.of("D:/a.md"), Path.of("D:/б вложенная/б.md")),
             ),
         )
@@ -29,6 +30,7 @@ class SettingsStoreTest {
         assertEquals(1.2, loaded.view.fontScale)
         assertEquals(100, loaded.view.maxWidthCh)
         assertEquals(false, loaded.view.showToc)
+        assertEquals(SoftBreaks.SOURCE, loaded.view.softBreaks)
         assertEquals(listOf(Path.of("D:/a.md"), Path.of("D:/б вложенная/б.md")), loaded.recent)
     }
 
@@ -52,11 +54,12 @@ class SettingsStoreTest {
 
     @Test
     fun `битые значения не роняют загрузку`() {
-        Files.write(tempFile, "view.fontScale = не число\nview.theme = ЧТО-ТО\n".toByteArray(StandardCharsets.UTF_8))
+        Files.write(tempFile, "view.fontScale = не число\nview.theme = ЧТО-ТО\nview.softBreaks = ЧТО-ТО\n".toByteArray(StandardCharsets.UTF_8))
 
         val settings = SettingsStore(tempFile).load()
 
         assertEquals(1.0, settings.view.fontScale)
         assertEquals(Theme.AUTO, settings.view.theme)
+        assertEquals(SoftBreaks.AUTO, settings.view.softBreaks)
     }
 }

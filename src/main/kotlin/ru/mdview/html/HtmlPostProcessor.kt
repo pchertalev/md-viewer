@@ -2,8 +2,11 @@ package ru.mdview.html
 
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
+import org.jsoup.nodes.Node
+import org.jsoup.nodes.TextNode
 import ru.mdview.core.DocumentStats
 import ru.mdview.core.RenderedDocument
+import ru.mdview.core.SoftBreaks
 import ru.mdview.core.TocEntry
 import java.net.URI
 import java.net.URLDecoder
@@ -26,6 +29,7 @@ import kotlin.math.max
  */
 class HtmlPostProcessor(
     private val baseDir: Path,
+    private val softBreaks: SoftBreaks = SoftBreaks.AUTO,
 ) {
 
     fun process(bodyHtml: String): RenderedDocument {
@@ -36,11 +40,13 @@ class HtmlPostProcessor(
         val toc = collectToc(body)
         absolutizeResources(body)
         markDocLinks(body)
+        applySourceLineBreaks(body)
 
         return RenderedDocument(
             bodyHtml = body.html(),
             toc = toc,
             stats = statsOf(body),
+            startsFromHeading = body.firstElementChild()?.tagName()?.lowercase() in HEADING_TAGS,
         )
     }
 
@@ -168,6 +174,58 @@ class HtmlPostProcessor(
      */
     private fun hasScheme(value: String): Boolean = SCHEME.containsMatchIn(value)
 
+    /**
+     * Перевод строки внутри абзаца.
+     *
+     * Flexmark отдаёт его как обычный перевод строки в HTML, и браузер показывает его
+     * пробелом. Так и должно быть, когда текст в файле перенесён по колонке. Когда автор
+     * пишет одну мысль на строку, из абзаца получается простыня: раздел читается сплошным
+     * текстом, а разделители между пунктами теряются.
+     *
+     * Манеру письма угадываем по длине строк: перенос по колонке даёт ровные строки
+     * ~80–100 знаков, авторские строки длиннее и разной длины. Решение принимается для
+     * каждого абзаца отдельно — в одном файле встречаются обе манеры.
+     */
+    private fun applySourceLineBreaks(body: Element) {
+        if (softBreaks == SoftBreaks.WRAPPED) return
+
+        for (block in body.select(BREAK_BLOCKS)) {
+            val lines = block.wholeText().split('\n')
+            if (lines.size < 2) continue
+            if (softBreaks == SoftBreaks.AUTO && lines.maxOf { it.trim().length } < SOURCE_LINE_SIGNS) continue
+
+            putBreaks(block)
+        }
+    }
+
+    /**
+     * Переводы строки в текстовых узлах абзаца заменяем на `<br>`. Берём узлы самого
+     * абзаца: перевод строки внутри ссылки или выделения остаётся как есть — такое
+     * встречается редко, и рвать посреди ссылки хуже, чем склеить.
+     */
+    private fun putBreaks(block: Element) {
+        for (node in block.textNodes()) {
+            val parts = node.getWholeText().split('\n')
+            if (parts.size < 2) continue
+
+            node.text(parts.first().trimEnd())
+
+            var last: Node = node
+            for (part in parts.drop(1)) {
+                val br = Element("br")
+                last.after(br)
+
+                if (part.isNotBlank()) {
+                    val text = TextNode(part.trimStart())
+                    br.after(text)
+                    last = text
+                } else {
+                    last = br
+                }
+            }
+        }
+    }
+
     private fun statsOf(body: Element): DocumentStats {
         val words = body.text()
             .split(WORD_SEPARATOR)
@@ -200,6 +258,14 @@ class HtmlPostProcessor(
 
     private companion object {
         const val HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6"
+        const val BREAK_BLOCKS = "p, li, dd, td, th"
+
+        /**
+         * Строка длиннее этого — признак того, что текст не перенесён по колонке.
+         * Перенос по колонке держат в 80–100 знаков, у авторских строк длина гуляет
+         * от десятков до сотен.
+         */
+        const val SOURCE_LINE_SIGNS = 120
         val HEADING_TAGS = setOf("h1", "h2", "h3", "h4", "h5", "h6")
         const val ANCHOR_CLASS = "md-heading-anchor"
         const val ANCHOR_MARK = "\u00b6"

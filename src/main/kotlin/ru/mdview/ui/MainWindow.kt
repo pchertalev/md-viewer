@@ -4,6 +4,7 @@ import ru.mdview.app.DocumentPipeline
 import ru.mdview.app.SettingsStore
 import ru.mdview.app.WelcomePage
 import ru.mdview.core.MarkdownDocument
+import ru.mdview.core.SoftBreaks
 import ru.mdview.core.Theme
 import ru.mdview.core.ViewOptions
 import java.awt.BorderLayout
@@ -22,12 +23,14 @@ import java.awt.event.WindowEvent
 import java.net.URI
 import java.nio.file.Path
 import javax.swing.AbstractAction
+import javax.swing.ButtonGroup
 import javax.swing.JFileChooser
 import javax.swing.JFrame
 import javax.swing.JMenu
 import javax.swing.JMenuBar
 import javax.swing.JMenuItem
 import javax.swing.JOptionPane
+import javax.swing.JRadioButtonMenuItem
 import javax.swing.JTabbedPane
 import javax.swing.KeyStroke
 import javax.swing.SwingUtilities
@@ -218,6 +221,8 @@ class MainWindow(
                 add(item("Тема  D") { invokePage("theme") })
                 add(item("Ширина текста  Ctrl+Shift+W", "control shift W") { cycleWidth() })
                 addSeparator()
+                addSoftBreakItems(this)
+                addSeparator()
                 add(item("Крупнее  +") { invokePage("font-plus") })
                 add(item("Мельче  −") { invokePage("font-minus") })
                 add(item("Обычный размер  0") { invokePage("font-reset") })
@@ -323,6 +328,29 @@ class MainWindow(
         tabs.forEach { refresh(it) }
     }
 
+    /**
+     * Как понимать перевод строки внутри абзаца. Выбор общий для всех документов и
+     * применяется к открытым вкладкам: решение принимается при генерации страницы.
+     */
+    private fun addSoftBreakItems(menu: JMenu) {
+        val group = ButtonGroup()
+
+        SoftBreaks.entries.forEach { mode ->
+            val menuItem = JRadioButtonMenuItem(SOFT_BREAK_TITLES.getValue(mode), view.softBreaks == mode)
+            menuItem.toolTipText = SOFT_BREAK_HINTS.getValue(mode)
+            menuItem.addActionListener { selectSoftBreaks(mode) }
+            group.add(menuItem)
+            menu.add(menuItem)
+        }
+    }
+
+    private fun selectSoftBreaks(mode: SoftBreaks) {
+        if (view.softBreaks == mode) return
+
+        updateSettings { it.copy(softBreaks = mode) }
+        tabs.forEach { refresh(it) }
+    }
+
     private fun rememberRecent(path: Path) {
         recent = (listOf(path) + recent.filter { it != path }).take(MAX_RECENT)
         saveSettings()
@@ -379,5 +407,17 @@ class MainWindow(
 
     private companion object {
         const val MAX_RECENT = 12
+
+        val SOFT_BREAK_TITLES = mapOf(
+            SoftBreaks.AUTO to "Перенос строк: авто",
+            SoftBreaks.SOURCE to "Перенос строк: по строкам файла",
+            SoftBreaks.WRAPPED to "Перенос строк: по ширине окна",
+        )
+
+        val SOFT_BREAK_HINTS = mapOf(
+            SoftBreaks.AUTO to "Переносим по строкам файла там, где строки длинные; текст, перенесённый по колонке, не рвём",
+            SoftBreaks.SOURCE to "Каждая строка файла — отдельная строка на странице",
+            SoftBreaks.WRAPPED to "Перевод строки в файле — обычный пробел, текст переносится по ширине окна",
+        )
     }
 }

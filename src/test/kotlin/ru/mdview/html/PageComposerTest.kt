@@ -76,13 +76,25 @@ class PageComposerTest {
 
     @Test
     fun `заголовок в шапке не дублирует первый заголовок файла`() {
-        val withH1 = rendered.copy(toc = listOf(TocEntry(1, "Первый раздел", "первый-раздел")))
+        val withH1 = rendered.copy(
+            toc = listOf(TocEntry(1, "Первый раздел", "первый-раздел")),
+            startsFromHeading = true,
+        )
 
         val page = composer.compose(document("Первый раздел"), withH1, ViewOptions())
 
         assertFalse(page.contains("md-doc-title"), "второй такой же заголовок не рисуем")
         assertTrue(page.contains("<title>Первый раздел</title>"), "в заголовке вкладки он остаётся")
         assertTrue(page.contains("md-doc-path"), "путь и счётчики из шапки не пропадают")
+    }
+
+    @Test
+    fun `заголовок в шапке остаётся, если файл начинается не с заголовка`() {
+        val introFirst = rendered.copy(toc = listOf(TocEntry(3, "Первый раздел", "первый-раздел")))
+
+        val page = composer.compose(document("Первый раздел"), introFirst, ViewOptions())
+
+        assertTrue(page.contains("""<h1 class="md-doc-title">Первый раздел</h1>"""))
     }
 
     @Test

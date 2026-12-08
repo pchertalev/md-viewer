@@ -1,5 +1,6 @@
 package ru.mdview.app
 
+import ru.mdview.core.SoftBreaks
 import ru.mdview.core.Theme
 import ru.mdview.core.ViewOptions
 import java.nio.file.Files
@@ -27,6 +28,7 @@ class SettingsStore(
             fontScale = properties.getProperty(KEY_FONT_SCALE)?.toDoubleOrNull() ?: 1.0,
             maxWidthCh = properties.getProperty(KEY_MAX_WIDTH)?.toIntOrNull() ?: ViewOptions.FULL_WIDTH,
             showToc = properties.getProperty(KEY_TOC, "true").toBoolean(),
+            softBreaks = SoftBreaks.fromId(properties.getProperty(KEY_SOFT_BREAKS)),
         )
 
         return Settings(view = view, recent = readRecent(properties))
@@ -38,6 +40,7 @@ class SettingsStore(
             setProperty(KEY_FONT_SCALE, settings.view.fontScale.toString())
             setProperty(KEY_MAX_WIDTH, settings.view.maxWidthCh.toString())
             setProperty(KEY_TOC, settings.view.showToc.toString())
+            setProperty(KEY_SOFT_BREAKS, settings.view.softBreaks.name)
 
             settings.recent.forEachIndexed { index, path ->
                 setProperty("$KEY_RECENT.$index", path.toString())
@@ -65,6 +68,7 @@ class SettingsStore(
         const val KEY_FONT_SCALE = "view.fontScale"
         const val KEY_MAX_WIDTH = "view.maxWidth"
         const val KEY_TOC = "view.toc"
+        const val KEY_SOFT_BREAKS = "view.softBreaks"
         const val KEY_RECENT = "recent"
         const val MAX_RECENT = 20
     }

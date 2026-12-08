@@ -41,16 +41,20 @@ class PageComposer {
 
     /**
      * Заголовок в шапке нужен, только если в самом файле его нет: файл почти всегда
-     * начинается с `#` с тем же текстом, и два одинаковых заголовка подряд — просто шум.
+     * начинается с заголовка с тем же текстом, и два одинаковых заголовка подряд — просто шум.
      * Путь и счётчики в шапке остаются в любом случае.
      */
     private fun titleBlock(document: MarkdownDocument, rendered: RenderedDocument): String {
         val first = rendered.toc.firstOrNull()
 
-        if (first != null && first.level == 1 && sameText(first.text, document.title)) return ""
+        if (!rendered.startsFromHeading || first == null) return titleTag(document)
+        if (!sameText(first.text, document.title)) return titleTag(document)
 
-        return """<h1 class="md-doc-title">${escapeHtml(document.title)}</h1>"""
+        return ""
     }
+
+    private fun titleTag(document: MarkdownDocument): String =
+        """<h1 class="md-doc-title">${escapeHtml(document.title)}</h1>"""
 
     private fun sameText(first: String, second: String): Boolean =
         first.trim().replace(WHITESPACE, " ")

@@ -25,7 +25,7 @@ class DocumentPipeline(
 
     fun render(document: MarkdownDocument, options: ViewOptions): RenderedPage {
         val bodyHtml = renderer.renderToHtml(document.markdown)
-        val rendered = HtmlPostProcessor(document.directory).process(bodyHtml)
+        val rendered = HtmlPostProcessor(document.directory, options.softBreaks).process(bodyHtml)
         val pageFile = pageWriter.write(document, rendered, options)
 
         return RenderedPage(document, pageFile, rendered)

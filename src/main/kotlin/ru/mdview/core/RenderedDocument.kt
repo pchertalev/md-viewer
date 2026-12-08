@@ -24,4 +24,6 @@ data class RenderedDocument(
     val bodyHtml: String,
     val toc: List<TocEntry>,
     val stats: DocumentStats,
+    /** Файл начинается с заголовка — тогда его текстом можно закрыть и шапку страницы. */
+    val startsFromHeading: Boolean = false,
 )

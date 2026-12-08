@@ -1,5 +1,6 @@
 package ru.mdview.html
 
+import ru.mdview.core.SoftBreaks
 import org.jsoup.Jsoup
 import java.net.URI
 import java.nio.charset.StandardCharsets
@@ -17,7 +18,8 @@ class HtmlPostProcessorTest {
         Files.write(it.resolve("сосед.md"), ByteArray(0))
     }
 
-    private fun process(html: String) = HtmlPostProcessor(baseDir).process(html)
+    private fun process(html: String, softBreaks: SoftBreaks = SoftBreaks.AUTO) =
+        HtmlPostProcessor(baseDir, softBreaks).process(html)
 
     private fun bodyOf(html: String) = Jsoup.parseBodyFragment(html).body()
 
@@ -158,5 +160,46 @@ class HtmlPostProcessorTest {
         val body = bodyOf(result.bodyHtml)
         assertEquals("data:image/png;base64,AAA", body.selectFirst("img")!!.attr("src"))
         assertEquals("", body.selectFirst("a")!!.attr("href"))
+    }
+
+    @Test
+    fun `файл который начинается с заголовка, помечается в разобранном документе`() {
+        assertTrue(process("<h2>Раздел</h2><p>текст</p>").startsFromHeading)
+        assertFalse(process("<p>вступление</p><h2>Раздел</h2>").startsFromHeading)
+    }
+
+    @Test
+    fun `абзац из длинных строк переносится по строкам файла`() {
+        val result = process("<p>${"с ".repeat(70)}\nвторая мысль\nтретья мысль</p>")
+
+        assertEquals(2, bodyOf(result.bodyHtml).select("br").size)
+    }
+
+    @Test
+    fun `текст перенесённый по колонке не рвём`() {
+        val result = process("<p>${"слово ".repeat(15)}\n${"ещё слово ".repeat(10)}</p>")
+
+        assertTrue(bodyOf(result.bodyHtml).select("br").isEmpty())
+    }
+
+    @Test
+    fun `режим по строкам файла переносит и короткие строки`() {
+        val result = process("<p>короткая\nкороткая</p>", SoftBreaks.SOURCE)
+
+        assertEquals(1, bodyOf(result.bodyHtml).select("br").size)
+    }
+
+    @Test
+    fun `режим по ширине окна не рвёт даже длинные строки`() {
+        val result = process("<p>${"с ".repeat(70)}\nвторая мысль</p>", SoftBreaks.WRAPPED)
+
+        assertTrue(bodyOf(result.bodyHtml).select("br").isEmpty())
+    }
+
+    @Test
+    fun `в листинге кода переносы остаются переносами`() {
+        val result = process("<pre><code>${"код ".repeat(70)}\nвторая строка кода</code></pre>")
+
+        assertTrue(bodyOf(result.bodyHtml).select("br").isEmpty())
     }
 }
